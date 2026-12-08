@@ -1,0 +1,7 @@
+{
+  "name": "devteam",
+  "version": "0.1.0",
+  "description": "A reusable software team: a supervisor that plans and audits, plus developer, resources, backend, tester and deployer agents that loop build -> test -> fix until the release criteria pass. Works in any repo via a .devteam/ folder.",
+  "author": { "name": "Diksha Dwivedi" },
+  "keywords": ["agents", "orchestration", "testing", "deployment", "multi-agent"]
+}
