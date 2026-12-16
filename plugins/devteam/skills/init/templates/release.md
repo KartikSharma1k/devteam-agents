@@ -17,4 +17,6 @@ production after the human approves below.
 - Notes:
 
 ## Human approval
+<!-- Only the human ticks and signs this line. Agents are blocked from ticking it,
+     and production deploy commands stay blocked until it has a name and a date. -->
 - [ ] Approved to deploy to production by: ________  on: ________

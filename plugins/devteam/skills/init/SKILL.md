@@ -9,12 +9,14 @@ disable-model-invocation: true
 
 Goal hint from the user: $ARGUMENTS
 
-1. If `.devteam/` already exists, do not overwrite anything. Show what is there and
-   offer to update `project.md` only.
+1. If `.devteam/` already exists, do not overwrite anything. Show what is there,
+   offer to update `project.md`, and run step 5 for anything that is missing
+   (older setups predate the guard and worktree settings). Copy
+   `templates/guard.json` in only if `.devteam/guard.json` does not exist.
 2. Otherwise copy the templates:
    ```bash
    mkdir -p .devteam/bugs
-   cp -n "${CLAUDE_SKILL_DIR}/templates/"*.md .devteam/
+   cp -n "${CLAUDE_SKILL_DIR}/templates/"*.md "${CLAUDE_SKILL_DIR}/templates/guard.json" .devteam/
    cp -n "${CLAUDE_SKILL_DIR}/templates/bugs/BUG-TEMPLATE.md" .devteam/bugs/
    ```
 3. Fill `.devteam/project.md` by inspecting the repo: manifests (`package.json`,
@@ -27,8 +29,26 @@ Goal hint from the user: $ARGUMENTS
      including any measurable targets (latency, platforms, uptime);
    - deployment targets and environments;
    - budget or licence constraints, and things that are out of scope.
-5. Write the first phase skeleton in `.devteam/plan.md` (or several phases, if a
+5. Prepare the repo for the team's guard and worktrees (merge into existing
+   files; never overwrite them):
+   - In `.claude/settings.json`, set `"worktree": {"baseRef": "head"}` so the
+     developer and backend worktrees branch from the phase branch instead of
+     `main`. Keep every other key as it is.
+   - Add `.claude/worktrees/` and `.claude/agent-memory-local/` to `.gitignore`.
+   - If the project reads a gitignored `.env`, add a `.worktreeinclude` file
+     listing it (for example `.env` and `.env.local`) so worktrees get a copy.
+   - Run `python3 --version`. The guard hook needs Python 3.8+; if it is
+     missing, tell the user the role and safety checks will not run until it is
+     installed.
+   - If tests live somewhere the guard does not recognise as test code (it knows
+     `tests/`, `__tests__/`, `e2e/`, `*.test.ts`, `test_*.py`, `*_test.go` and
+     similar), add that folder as a regex under `write_paths.tester` in
+     `.devteam/guard.json`. Add any project-specific production deploy command
+     (for example `make deploy-prod`) under `prod_command_patterns`.
+6. Write the first phase skeleton in `.devteam/plan.md` (or several phases, if a
    design doc already defines them). Leave tasks for the supervisor to break down.
-6. Suggest adding `.devteam/` to version control (it is the team's shared memory)
-   and that `.env` stays git-ignored.
-7. Finish with: "Run `/devteam:run` to start phase N", where N is the first phase.
+7. Suggest committing `.devteam/`, `.claude/settings.json` and
+   `.claude/agent-memory/` (the team's shared memory), and that `.env` stays
+   git-ignored. Tell the user to restart Claude Code if you changed
+   `.claude/settings.json`, so the worktree setting takes effect.
+8. Finish with: "Run `/devteam:run` to start phase N", where N is the first phase.

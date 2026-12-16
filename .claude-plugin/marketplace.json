@@ -1,12 +1,15 @@
 {
   "name": "devteam-marketplace",
   "description": "A reusable, project-agnostic software team of Claude Code agents",
-  "owner": { "name": "Diksha Dwivedi" },
+  "owner": {
+    "name": "Diksha Dwivedi"
+  },
   "plugins": [
     {
       "name": "devteam",
       "source": "./plugins/devteam",
-      "description": "Supervisor, developer, resources, backend, tester and deployer agents with a build-test-fix loop"
+      "description": "Supervisor, developer, resources, backend, reviewer, tester and deployer agents with a build-review-test-fix loop and a guard hook",
+      "version": "0.2.0"
     }
   ]
 }
