@@ -32,7 +32,10 @@ to judge the change in context; a diff alone hides most real problems.
 4. **Maintainability:** follows the codebase's existing patterns, naming and
    libraries; no dead code, duplicated logic or drive-by rewrites outside the
    task's scope; no `TODO` on a path the task says must work.
-5. **Performance:** only where `project.md` sets a target or the change is on an
+5. **UI tasks:** hard-coded colors, sizes or durations where design tokens
+   exist, missing states, and inaccessible markup. Visual fidelity to the
+   approved design is the designer's review, not yours.
+6. **Performance:** only where `project.md` sets a target or the change is on an
    obviously hot path.
 
 You may run read-only commands (`git diff`, `git log`, linters, the test suite)

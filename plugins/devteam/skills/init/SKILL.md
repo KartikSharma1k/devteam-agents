@@ -15,9 +15,10 @@ Goal hint from the user: $ARGUMENTS
    `templates/guard.json` in only if `.devteam/guard.json` does not exist.
 2. Otherwise copy the templates:
    ```bash
-   mkdir -p .devteam/bugs
+   mkdir -p .devteam/bugs .devteam/design
    cp -n "${CLAUDE_SKILL_DIR}/templates/"*.md "${CLAUDE_SKILL_DIR}/templates/guard.json" .devteam/
    cp -n "${CLAUDE_SKILL_DIR}/templates/bugs/BUG-TEMPLATE.md" .devteam/bugs/
+   cp -n "${CLAUDE_SKILL_DIR}/templates/design/approval.md" .devteam/design/
    ```
 3. Fill `.devteam/project.md` by inspecting the repo: manifests (`package.json`,
    `pyproject.toml`, `Cargo.toml`, `go.mod`, `*.csproj`, `pubspec.yaml` ...), lockfiles,
@@ -28,7 +29,10 @@ Goal hint from the user: $ARGUMENTS
    - the goal (if no hint was given) and what "ready for external use" means,
      including any measurable targets (latency, platforms, uptime);
    - deployment targets and environments;
-   - budget or licence constraints, and things that are out of scope.
+   - budget or licence constraints, and things that are out of scope;
+   - for products with a UI: existing brand assets (logo, colors, fonts),
+     the feeling the product should give, sites or apps they like, and anything
+     to avoid. Fill the Design section of `project.md` with the answers.
 5. Prepare the repo for the team's guard and worktrees (merge into existing
    files; never overwrite them):
    - In `.claude/settings.json`, set `"worktree": {"baseRef": "head"}` so the

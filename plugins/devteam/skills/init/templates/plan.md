@@ -13,4 +13,4 @@ supervisor signs it off in `log.md`.
 |----|------|-------------|------------|--------|-------|
 | T-001 | | developer | | todo | |
 
-Status values: todo, in-progress, blocked, review, done.
+Status values: todo, in-progress, awaiting-approval (design waiting on the human), blocked, review, done.

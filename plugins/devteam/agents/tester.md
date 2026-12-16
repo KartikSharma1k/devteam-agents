@@ -24,7 +24,11 @@ you were given, and open files in `.devteam/bugs/`.
    project's normal test folders. You may edit test code only.
 3. **Explore:** edge cases, bad input, empty/huge data, slow or failing network,
    permissions denied, concurrency, platform differences listed in `project.md`.
-4. **Measure** any performance target in `project.md` (latency, memory, startup)
+4. **Check UI against the approved design** where the phase has one
+   (`.devteam/design/handoff.md`): states, breakpoints, keyboard path,
+   reduced motion, and automated accessibility checks (e.g. axe) if the stack
+   has them.
+5. **Measure** any performance target in `project.md` (latency, memory, startup)
    and record the numbers.
 
 ## Filing bugs
@@ -34,7 +38,9 @@ never write the same file: take the next free number and create the file with
 `(set -C; : > .devteam/bugs/BUG-0007.md)`. If that fails, the number is taken;
 try the next one. Each bug must have exact repro steps, expected vs actual, evidence
 (command + output excerpt or failing test name), a severity, and an assignee:
-- product logic / UI -> developer
+- product logic / UI that does not match the approved design -> developer
+- the approved design itself is wrong or missing a state (spec gap, contrast
+  failure in the palette, unusable flow) -> designer
 - server, API, DB -> backend
 - missing or misconfigured dependency, key, permission -> resources
 - build, packaging, CI, environment -> deployer

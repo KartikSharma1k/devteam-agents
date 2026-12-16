@@ -1,6 +1,6 @@
 # devteam: a reusable AI software team for Claude Code
 
-Seven Claude Code agents that work as a small software team in **any** repository.
+Eight Claude Code agents that work as a small software team in **any** repository.
 Nothing is tied to one project: each repo describes itself in one file,
 `.devteam/project.md`, and the agents read it. A guard hook enforces the team's
 rules so they hold even when an agent forgets them.
@@ -8,7 +8,8 @@ rules so they hold even when an agent forgets them.
 | Agent | Role |
 |-------|------|
 | **supervisor** | Plans each phase, delegates tasks, audits every handoff, merges accepted work, runs the build-review-test-fix loop, gates releases, escalates decisions to you |
-| **developer** | Writes and fixes product code, with unit tests, in its own git worktree |
+| **designer** | Writes the design brief, proposes 2-3 visual directions with color-theory and design-theory rationale, builds HTML sample mockups and a token-based design system, gets **your** approval, then writes the developer handoff and reviews built UI for fidelity and accessibility |
+| **developer** | Writes and fixes product code, with unit tests, in its own git worktree; builds UI only from an approved design, wiring it to the business logic |
 | **resources** | Researches, compares and sets up external libraries, APIs, models, services, env vars |
 | **backend** | Server, APIs, database, auth, jobs, in its own git worktree; only called when a phase needs it |
 | **reviewer** | Reviews every build task's diff for bugs, security, test quality and maintainability; read-only |
@@ -20,26 +21,67 @@ rules so they hold even when an agent forgets them.
 ```
           you ──/devteam:run──▶ SUPERVISOR ──plans──▶ .devteam/plan.md
                                    │
-        ┌──────────────┬───────────┼──────────────┐
-        ▼              ▼           ▼              │
-    resources ──▶  developer   backend*           │      * only if the phase needs it
-    (deps, keys)   (worktree)  (worktree)         │
-                       └─────┬─────┘              │
+                    resources (deps, keys)
+                                   │
+              phase has UI? ──▶ designer ──▶ brief, 2-3 directions, HTML mockups, tokens
+                                   │                     │
+                                   │          YOU review mockups/index.html
+                                   │          and sign design/approval.md
+                                   │          (or request changes ─▶ designer, ≤ max_design_rounds)
+                                   │                     │ approved
+                                   │          designer writes handoff.md
+        ┌──────────────────────────┼──────────────┐
+        ▼                          ▼              │
+    developer                  backend*           │      * only if the phase needs it
+    (worktree: approved UI     (worktree)         │
+     + business logic)                            │
+        └────────────┬─────────────┘              │
                   supervisor audits the task's diff (role, evidence, re-runs tests)
                              ▼                    │
-                         reviewer ──changes?──▶ rework
+              reviewer (code) + designer QA (UI) ──changes?──▶ rework
                              │ approve            │
                   supervisor merges the task branch into the phase branch
                              ▼
-                          tester ──bugs──▶ developer/backend/…  (loop ≤ max_fix_cycles)
+                          tester ──bugs──▶ developer/backend/designer/…  (loop ≤ max_fix_cycles)
                              │
                   phase gate ──▶ next phase … ──▶ release.md ──▶ deployer
                                                   (staging; prod after YOU sign)
 ```
 
-The supervisor stops and asks you whenever something costs money, needs an
-account or credentials, changes scope or architecture, deploys to production,
-or when a bug survives `max_fix_cycles` attempts.
+The supervisor stops and asks you whenever a design is ready for your
+approval, something costs money, needs an account or credentials, changes
+scope or architecture, deploys to production, or when a bug survives
+`max_fix_cycles` attempts.
+
+## Design approval
+
+For any phase that adds or changes screens (`needs_design: auto | yes | no` in
+`project.md`), no UI code is written until you approve a design:
+
+1. The **designer** writes `.devteam/design/brief.md`, then proposes 2-3
+   genuinely different directions in `concepts.md`, each with a palette and its
+   color-theory rationale (harmony, 60-30-10 distribution, OKLCH ramps,
+   contrast), a type pairing, layout and motion ideas.
+2. It builds self-contained HTML sample mockups (mobile and desktop, with
+   empty/loading/error states) in `.devteam/design/mockups/`, a design system in
+   `system.md` with a WCAG 2.2 AA contrast table, and tokens in `tokens.css` and
+   W3C DTCG `tokens.json`.
+3. The supervisor stops and asks you to open `.devteam/design/mockups/index.html`.
+   In `.devteam/design/approval.md` you either write the changes you want and
+   run `/devteam:run next` for another round, or tick
+   `Design approved for implementation by: <name> on: <date>` yourself.
+   The guard blocks every agent from ticking that line.
+4. After approval the designer writes `handoff.md` (components, states, tokens,
+   motion, accessibility, acceptance checks per task). The developer implements
+   it on top of the real business logic, and the designer reviews the built UI
+   for fidelity alongside the code reviewer.
+
+The designer's instructions cover visual hierarchy, Gestalt principles, grids
+and type scales, the Laws of UX, Nielsen's heuristics, color theory and
+dark mode, immersive motion (View Transitions, scroll-driven animations,
+reduced-motion fallbacks) and Core Web Vitals. It is adapted from Madina
+Gbotoe's `ui-ux-designer` agent (CC BY 4.0); see the attribution at the top of
+`agents/designer.md`.
 
 ## Guardrails
 
@@ -53,9 +95,10 @@ command, and only in repos that have a `.devteam/` folder.
 | No printing or copying `.env` (`cat .env`, `grep KEY .env` …) | all agents |
 | tester writes only test code, `.devteam/bugs/` and `.devteam/release.md` | tester |
 | supervisor writes only `.devteam/` (it delegates everything else) | supervisor |
-| developer and backend stay out of `.github/workflows/` and `.devteam/` | developer, backend |
+| designer writes only `.devteam/design/` (mockups, tokens, specs; never product code) | designer |
+| developer and backend stay out of `.github/workflows/` and `.devteam/` (so they cannot change an approved design) | developer, backend |
 | reviewer writes nothing | reviewer |
-| Nobody but you ticks the production approval in `release.md` | all agents |
+| Nobody but you ticks the production approval in `release.md` or the design approval in `.devteam/design/approval.md` | all agents |
 | No force-push, no `rm -rf` of `/`, `~`, `.`, `.git` or `.devteam` | everyone |
 | Production deploy/publish commands (`vercel --prod`, `npm publish`, `gh release create`, `--env production`, `kubectl apply … production` …) are blocked until the approval line in `release.md` is ticked and has a name and date | everyone |
 
@@ -97,13 +140,16 @@ the supervisor can audit exactly one agent's diff before merging it.
 | `guard.json` | you | Optional guard settings (extra paths per role, extra production commands) |
 | `plan.md` | supervisor | Phases, tasks, owners, status |
 | `resources.md` | resources | External dependencies, licences, costs, env var names (never values) |
+| `design/` | designer | Brief, concepts, HTML mockups, design system, tokens, developer handoff |
+| `design/approval.md` | designer + **you** | Directions to review, revision history and **your** design sign-off |
 | `bugs/BUG-NNNN.md` | tester | One bug per file: repro, evidence, severity, assignee, fix cycle |
 | `log.md` | supervisor | Audit trail of every delegation, review, verdict and escalation |
 | `release.md` | tester + supervisor | Release checklist, verdict and **your** approval line |
 
 Commit `.devteam/` and `.claude/agent-memory/` so the team's memory survives
 between sessions. The supervisor, tester, resources and deployer keep short
-lessons about your repo in their agent memory (`memory: project`).
+lessons about your repo in their agent memory (`memory: project`); the designer
+remembers the approved palette, fonts and your taste notes.
 
 ## Install
 
@@ -148,7 +194,8 @@ install) and talk to it directly.
 ## Adapting it
 
 - **Per project:** edit `.devteam/project.md` (commands, release criteria,
-  `needs_backend`, `max_fix_cycles`, deployment targets) and `.devteam/guard.json`.
+  `needs_backend`, `needs_design` and the Design section, `max_fix_cycles`,
+  `max_design_rounds`, deployment targets) and `.devteam/guard.json`.
 - **Per team:** edit the agent files. Change `model:` (e.g. `haiku` for a cheaper
   tester, `opus` for the developer), `effort:` and `maxTurns:` to trade cost for
   depth, tighten `tools:`, or add stack rules.

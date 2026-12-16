@@ -14,7 +14,7 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")/plugins/devteam" && pwd)"
-AGENTS=(supervisor developer resources backend reviewer tester deployer)
+AGENTS=(supervisor designer developer resources backend reviewer tester deployer)
 SKILLS=(init run status)
 UPDATE=0
 SCOPE=""

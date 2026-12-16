@@ -31,13 +31,14 @@ jobs:
           ./install.sh "$repo"
           out="$(./install.sh "$repo")"; grep -q "skip (exists)" <<<"$out"
           out="$(./install.sh --update "$repo")"; grep -q "installed: agents/supervisor.md" <<<"$out"
-          for a in supervisor developer resources backend reviewer tester deployer; do
+          for a in supervisor designer developer resources backend reviewer tester deployer; do
             test -f "$repo/.claude/agents/$a.md"
           done
           for s in init run status; do
             grep -q "^name: devteam-$s$" "$repo/.claude/skills/devteam-$s/SKILL.md"
           done
           grep -q "^agent: supervisor$" "$repo/.claude/skills/devteam-run/SKILL.md"
+          test -f "$repo/.claude/skills/devteam-init/templates/design/approval.md"
           ! grep -rq "/devteam:" "$repo/.claude/skills"
           python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$repo/.claude/settings.json"
           HOME="$(mktemp -d)" ./install.sh --user

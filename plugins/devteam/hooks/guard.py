@@ -3,9 +3,10 @@
 
 It runs before every Write/Edit/MultiEdit/NotebookEdit/Bash call and denies:
   * writes to secret files (.env, keys, certificates), by anyone;
-  * a subagent ticking the human production-approval box in release.md;
+  * a subagent ticking a human approval box: production in release.md, or the
+    design sign-off in .devteam/design/approval.md;
   * writes outside a role's lane (tester -> tests only, supervisor -> .devteam/ only,
-    developer/backend -> not CI or team state);
+    designer -> .devteam/design/ only, developer/backend -> not CI or team state);
   * force-push and wiping the repo, .git or .devteam;
   * subagents printing secret files (cat .env, ...);
   * production deploy/publish commands until release.md carries the human approval.
@@ -36,7 +37,10 @@ SECRET_FILE = re.compile(
     re.IGNORECASE,
 )
 
-APPROVAL_TICKED = re.compile(r"^.*\[[xX]\]\s*Approved to deploy to production.*$", re.MULTILINE)
+APPROVAL_TICKED = re.compile(
+    r"^.*\[[xX]\]\s*(?:Approved to deploy to production|Design approved for implementation).*$",
+    re.MULTILINE | re.IGNORECASE,
+)
 APPROVAL_FILLED = re.compile(
     r"\[[xX]\]\s*Approved to deploy to production by:\s*(?!_)[^\s_][^\n]*?\bon:\s*(?!_)\S",
     re.IGNORECASE,
@@ -59,6 +63,7 @@ ALLOW_ONLY = {
     "supervisor": [r"^\.devteam/", MEMORY],
     "tester": [TEST_PATH.pattern, r"^\.devteam/bugs/", r"^\.devteam/release\.md$", MEMORY],
     "reviewer": [MEMORY],
+    "designer": [r"^\.devteam/design/", MEMORY],
 }
 # Roles listed here may write anything EXCEPT these patterns.
 DENY = {
@@ -186,8 +191,9 @@ def check_write(tool, ti, role, root, cwd, cfg):
     if ticked:
         before = set(m.strip() for m in APPROVAL_TICKED.findall(old_text(tool, ti, abspath)))
         if not ticked <= before:
-            deny("only the human can approve a production deploy. Leave the box in "
-                 "release.md unticked and escalate to the human.")
+            deny("only the human can tick an approval line (production deploy in "
+                 "release.md, design sign-off in .devteam/design/approval.md). Leave the "
+                 "box unticked and escalate to the human.")
 
     if rel.startswith("../"):
         return  # outside the project: not ours to police

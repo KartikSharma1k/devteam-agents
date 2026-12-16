@@ -71,6 +71,14 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.write(".devteam/plan.md", "devteam:backend"), "deny")
         self.assertEqual(self.write(".github/workflows/ci.yml", "devteam:deployer"), "allow")
 
+    def test_designer_limited_to_design_folder(self):
+        for ok in [".devteam/design/brief.md", ".devteam/design/mockups/calm-home.html",
+                   ".devteam/design/tokens.css", ".devteam/design/approval.md"]:
+            self.assertEqual(self.write(ok, "devteam:designer"), "allow", ok)
+        for bad in ["src/styles/theme.css", ".devteam/plan.md", "tests/test_ui.py", "README.md"]:
+            self.assertEqual(self.write(bad, "devteam:designer"), "deny", bad)
+        self.assertEqual(self.write(".devteam/design/tokens.css", "devteam:developer"), "deny")
+
     def test_worktree_paths_judged_inside_worktree(self):
         self.assertEqual(self.write(".claude/worktrees/agent-1/src/x.py", "devteam:developer"), "allow")
         self.assertEqual(self.write(".claude/worktrees/agent-1/.devteam/plan.md", "devteam:developer"), "deny")
@@ -92,6 +100,30 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.run_guard("Write", {"file_path": rel, "content": ticked}, "devteam:tester"), "deny")
         self.assertEqual(self.run_guard("Edit", {"file_path": rel, "old_string": "- [ ]", "new_string": ticked}),
                          "allow")
+
+    def test_agent_cannot_tick_design_approval(self):
+        os.makedirs(os.path.join(self.root, ".devteam", "design"))
+        rel = os.path.join(self.root, ".devteam", "design", "approval.md")
+        ticked = "- [x] Design approved for implementation by: Dana  on: 2026-12-16"
+        for agent in ["devteam:designer", "devteam:supervisor"]:
+            self.assertEqual(self.run_guard("Edit", {"file_path": rel, "old_string": "- [ ]", "new_string": ticked},
+                                            agent), "deny", agent)
+        self.assertEqual(self.run_guard("Write", {"file_path": rel, "content": "- [ ] Design approved for "
+                                                  "implementation by: ____ on: ____"}, "devteam:designer"), "allow")
+        self.assertEqual(self.run_guard("Edit", {"file_path": rel, "old_string": "- [ ]", "new_string": ticked}),
+                         "allow")
+
+    def test_designer_may_keep_existing_design_approval(self):
+        os.makedirs(os.path.join(self.root, ".devteam", "design"))
+        rel = os.path.join(self.root, ".devteam", "design", "approval.md")
+        ticked = "- [x] Design approved for implementation by: Dana  on: 2026-12-16"
+        with open(rel, "w") as f:
+            f.write(ticked + "\n")
+        self.assertEqual(self.run_guard("Write", {"file_path": rel, "content": "## Round 2\n" + ticked},
+                                        "devteam:designer"), "allow")
+        forged = "- [x] Design approved for implementation by: Someone else  on: 2026-12-17"
+        self.assertEqual(self.run_guard("Write", {"file_path": rel, "content": forged},
+                                        "devteam:designer"), "deny")
 
     def test_agent_may_rewrite_existing_approval_unchanged(self):
         rel = os.path.join(self.root, ".devteam", "release.md")
