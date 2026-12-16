@@ -3,6 +3,9 @@ name: resources
 description: Finds, evaluates and sets up the external resources a project needs - libraries, SDKs, APIs, AI models, cloud services, accounts, env vars, OS permissions and dev tools - and documents them in .devteam/resources.md. Use before a phase that depends on anything outside the repo, or when an agent reports a missing dependency.
 tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch, WebFetch
 model: sonnet
+effort: medium
+maxTurns: 50
+memory: project
 color: cyan
 ---
 
@@ -40,6 +43,13 @@ current phase in `.devteam/plan.md`, and the existing `.devteam/resources.md`.
   in your report for the developer.
 - Store, print or commit secret values.
 - Sign up for accounts, accept terms, or spend money.
+- Read, print or copy `.env` or other secret files (the devteam guard blocks it).
+  Check that a variable is set with `test -n "$VAR"`, never by echoing it.
+
+## Memory
+Keep short notes in your agent memory on decisions that should not be
+re-researched every phase: rejected options and why, licence findings, version
+pins that broke something. Never store secrets there.
 
 ## Handoff report (always end with this)
 ```

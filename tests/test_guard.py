@@ -1,0 +1,146 @@
+"""Tests for plugins/devteam/hooks/guard.py. Run: python3 -m unittest discover -s tests"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+GUARD = os.path.join(os.path.dirname(__file__), "..", "plugins", "devteam", "hooks", "guard.py")
+
+
+class GuardTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        os.makedirs(os.path.join(self.root, ".devteam", "bugs"))
+        with open(os.path.join(self.root, ".devteam", "release.md"), "w") as f:
+            f.write("## Human approval\n- [ ] Approved to deploy to production by: ________  on: ________\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_guard(self, tool, tool_input, agent=None, cwd=None, env=None):
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool,
+                   "tool_input": tool_input, "cwd": cwd or self.root}
+        if agent:
+            payload["agent_type"] = agent
+        e = dict(os.environ)
+        e.pop("DEVTEAM_GUARD", None)
+        e.update(env or {})
+        out = subprocess.run([sys.executable, GUARD], input=json.dumps(payload),
+                             capture_output=True, text=True, env=e, check=True).stdout
+        return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out.strip() else "allow"
+
+    def write(self, rel, agent=None, content="x"):
+        return self.run_guard("Write", {"file_path": os.path.join(self.root, rel), "content": content}, agent)
+
+    def bash(self, cmd, agent=None):
+        return self.run_guard("Bash", {"command": cmd}, agent)
+
+    # --- secrets
+    def test_env_file_blocked_for_everyone(self):
+        self.assertEqual(self.write(".env"), "deny")
+        self.assertEqual(self.write("config/.env.local", "devteam:developer"), "deny")
+        self.assertEqual(self.write("certs/server.pem", "devteam:deployer"), "deny")
+
+    def test_env_example_allowed(self):
+        self.assertEqual(self.write(".env.example", "devteam:resources"), "allow")
+
+    def test_reading_env_blocked_for_agents_only(self):
+        self.assertEqual(self.bash("cat .env", "devteam:tester"), "deny")
+        self.assertEqual(self.bash("grep KEY ./.env.production", "developer"), "deny")
+        self.assertEqual(self.bash("cat .env.example", "devteam:tester"), "allow")
+        self.assertEqual(self.bash("cat .env"), "allow")
+
+    # --- role lanes
+    def test_tester_limited_to_tests(self):
+        for ok in ["tests/test_api.py", "src/app.test.ts", "pkg/foo_test.go", "e2e/login.spec.ts",
+                   ".devteam/bugs/BUG-0001.md", ".devteam/release.md", "playwright.config.ts"]:
+            self.assertEqual(self.write(ok, "devteam:tester"), "allow", ok)
+        for bad in ["src/app.ts", ".devteam/plan.md", "package.json"]:
+            self.assertEqual(self.write(bad, "devteam:tester"), "deny", bad)
+
+    def test_supervisor_limited_to_devteam(self):
+        self.assertEqual(self.write(".devteam/plan.md", "devteam:supervisor"), "allow")
+        self.assertEqual(self.write("src/main.py", "devteam:supervisor"), "deny")
+
+    def test_developer_cannot_touch_ci_or_state(self):
+        self.assertEqual(self.write("src/main.py", "devteam:developer"), "allow")
+        self.assertEqual(self.write(".github/workflows/ci.yml", "devteam:developer"), "deny")
+        self.assertEqual(self.write(".devteam/plan.md", "devteam:backend"), "deny")
+        self.assertEqual(self.write(".github/workflows/ci.yml", "devteam:deployer"), "allow")
+
+    def test_worktree_paths_judged_inside_worktree(self):
+        self.assertEqual(self.write(".claude/worktrees/agent-1/src/x.py", "devteam:developer"), "allow")
+        self.assertEqual(self.write(".claude/worktrees/agent-1/.devteam/plan.md", "devteam:developer"), "deny")
+
+    def test_main_session_not_lane_limited(self):
+        self.assertEqual(self.write("src/main.py"), "allow")
+
+    def test_config_extends_lanes(self):
+        with open(os.path.join(self.root, ".devteam", "guard.json"), "w") as f:
+            json.dump({"write_paths": {"tester": ["^qa/"]}}, f)
+        self.assertEqual(self.write("qa/smoke.sh", "devteam:tester"), "allow")
+
+    # --- approval
+    def test_agent_cannot_tick_approval(self):
+        rel = os.path.join(self.root, ".devteam", "release.md")
+        ticked = "- [x] Approved to deploy to production by: Bob  on: 2026-01-01"
+        self.assertEqual(self.run_guard("Edit", {"file_path": rel, "old_string": "- [ ]", "new_string": ticked},
+                                        "devteam:supervisor"), "deny")
+        self.assertEqual(self.run_guard("Write", {"file_path": rel, "content": ticked}, "devteam:tester"), "deny")
+        self.assertEqual(self.run_guard("Edit", {"file_path": rel, "old_string": "- [ ]", "new_string": ticked}),
+                         "allow")
+
+    def test_agent_may_rewrite_existing_approval_unchanged(self):
+        rel = os.path.join(self.root, ".devteam", "release.md")
+        ticked = "- [x] Approved to deploy to production by: Bob  on: 2026-01-01"
+        with open(rel, "w") as f:
+            f.write(ticked + "\n")
+        self.assertEqual(self.run_guard("Write", {"file_path": rel, "content": "notes\n" + ticked},
+                                        "devteam:supervisor"), "allow")
+
+    # --- bash
+    def test_force_push_blocked(self):
+        for cmd in ["git push --force", "git push -f origin main", "git push origin +main"]:
+            self.assertEqual(self.bash(cmd, "devteam:developer"), "deny", cmd)
+        for cmd in ["git push -u origin phase-1", "git push --force-with-lease origin feat"]:
+            self.assertEqual(self.bash(cmd, "devteam:developer"), "allow", cmd)
+
+    def test_wipe_blocked(self):
+        for cmd in ["rm -rf /", "rm -rf ~", "rm -rf .git", "rm -rf .devteam", "rm -rf ."]:
+            self.assertEqual(self.bash(cmd, "devteam:developer"), "deny", cmd)
+        self.assertEqual(self.bash("rm -rf ./build node_modules", "devteam:developer"), "allow")
+
+    def test_prod_deploy_needs_approval(self):
+        for cmd in ["vercel deploy --prod", "npm publish", "gh release create v1.0.0",
+                    "./deploy.sh --env=production", "kubectl apply -f k8s/ -n production"]:
+            self.assertEqual(self.bash(cmd, "devteam:deployer"), "deny", cmd)
+        for cmd in ["vercel deploy", "gh release create v1.0.0 --draft", "kubectl get pods -n production",
+                    "git commit -m 'prepare release for production'"]:
+            self.assertEqual(self.bash(cmd, "devteam:deployer"), "allow", cmd)
+        with open(os.path.join(self.root, ".devteam", "release.md"), "w") as f:
+            f.write("- [x] Approved to deploy to production by: Dana  on: 2026-12-16\n")
+        self.assertEqual(self.bash("npm publish", "devteam:deployer"), "allow")
+
+    def test_custom_prod_pattern(self):
+        with open(os.path.join(self.root, ".devteam", "guard.json"), "w") as f:
+            json.dump({"prod_command_patterns": [r"\bmake ship\b"]}, f)
+        self.assertEqual(self.bash("make ship", "devteam:deployer"), "deny")
+
+    # --- switches
+    def test_inactive_without_devteam(self):
+        with tempfile.TemporaryDirectory() as other:
+            self.assertEqual(self.run_guard("Write", {"file_path": os.path.join(other, ".env"), "content": ""},
+                                            cwd=other), "allow")
+
+    def test_disable_switches(self):
+        self.assertEqual(self.run_guard("Bash", {"command": "git push -f"}, env={"DEVTEAM_GUARD": "off"}), "allow")
+        with open(os.path.join(self.root, ".devteam", "guard.json"), "w") as f:
+            json.dump({"enabled": False}, f)
+        self.assertEqual(self.bash("git push -f"), "allow")
+
+
+if __name__ == "__main__":
+    unittest.main()

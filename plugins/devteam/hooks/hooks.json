@@ -1,0 +1,18 @@
+{
+  "description": "devteam guard: enforces the team's role and safety rules (secrets, role lanes, force-push, production approval). Inactive in repos without a .devteam/ folder.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
