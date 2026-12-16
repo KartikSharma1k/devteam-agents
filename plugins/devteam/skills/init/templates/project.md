@@ -36,6 +36,18 @@ first. Keep it short and true. `/devteam:init` fills it in; edit it any time.
      is only used when a phase needs server-side work (APIs, DB, auth, queues). -->
 needs_backend: auto
 
+## Design
+<!-- Read by the designer. Leave "auto" to let the supervisor bring the designer in
+     for phases that add or change screens. -->
+needs_design: auto           # auto | yes | no
+- Audience and context of use (devices, environment, frequency):
+- Feeling the product should give (3-5 adjectives):
+- Brand assets to respect (logo, colors, fonts, existing design system):
+- References the owner likes / dislikes:
+- Accessibility target: WCAG 2.2 AA
+- Light / dark mode:
+- Design approval: the human owner signs `.devteam/design/approval.md` before any UI is built
+
 ## Deployment
 - Targets (e.g. GitHub Releases installer, Vercel, Docker on Fly.io, app store):
 - Environments: dev / staging / prod
@@ -43,6 +55,7 @@ needs_backend: auto
 
 ## Team settings
 - max_fix_cycles: 5          # tester <-> developer loops per phase before escalating to the human
+- max_design_rounds: 3       # design revision rounds before the supervisor escalates
 - branch_strategy: one branch per phase, PR into main
 - commit_style: conventional commits
 

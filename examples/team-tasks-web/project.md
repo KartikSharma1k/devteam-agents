@@ -40,6 +40,16 @@ Email goes through a provider adapter so dev uses a local mail catcher.
 ## Backend
 needs_backend: yes   # auth, database and team permissions are core from phase 1
 
+## Design
+needs_design: auto
+- Audience and context of use: team leads and members at small companies, mostly desktop at work, quick checks on phones
+- Feeling: calm, focused, trustworthy, quietly confident
+- Brand assets: none yet; the designer proposes a palette and type pairing
+- References: likes Linear's speed and keyboard flow; dislikes dense enterprise dashboards
+- Accessibility target: WCAG 2.2 AA
+- Light / dark mode: both, following the system setting
+- Design approval: the project owner signs `.devteam/design/approval.md` before UI work starts
+
 ## Deployment
 - Targets: Vercel (app), managed PostgreSQL
 - Environments: dev (local) / staging (preview deploys) / prod
@@ -47,6 +57,7 @@ needs_backend: yes   # auth, database and team permissions are core from phase 1
 
 ## Team settings
 - max_fix_cycles: 5
+- max_design_rounds: 3
 - branch_strategy: one branch per phase, PR into main
 - commit_style: conventional commits
 

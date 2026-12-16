@@ -4,6 +4,33 @@ All notable changes to the devteam plugin. Versions follow
 [semantic versioning](https://semver.org/); the version lives in
 `plugins/devteam/.claude-plugin/plugin.json`.
 
+## 0.3.0 - 2026-12-16
+
+### Added
+- **designer agent** (`agents/designer.md`): a UI/UX designer that writes a
+  design brief, proposes 2-3 distinct visual directions with color-theory and
+  design-theory rationale, builds self-contained HTML sample mockups, a design
+  system with a WCAG 2.2 AA contrast table, and design tokens (`tokens.css` and
+  W3C DTCG 2025.10 `tokens.json`). After approval it writes the developer
+  handoff and reviews built UI for fidelity (design QA). Covers visual
+  hierarchy, Gestalt, grids and type scales, the Laws of UX, Nielsen's
+  heuristics, color harmonies, 60-30-10, OKLCH palettes, dark mode,
+  color-vision deficiency, immersive motion and Core Web Vitals. Adapted from
+  Madina Gbotoe's `ui-ux-designer` agent under CC BY 4.0, with attribution.
+- **Human design-approval gate**: `.devteam/design/approval.md` (new init
+  template). The supervisor runs a design step for phases with UI
+  (`needs_design` in `project.md`), stops for the human's sign-off, loops
+  revisions up to `max_design_rounds`, and only then delegates UI build tasks.
+- Guard: the designer may only write `.devteam/design/`, and no agent may tick
+  the design approval line.
+- Design section in the `project.md` template and the example profile.
+
+### Changed
+- developer implements UI only from an approved design, through the tokens,
+  and wires it to the business logic; reviewer flags hard-coded design values;
+  tester routes design spec gaps to the designer; `/devteam:status` shows the
+  design approval state.
+
 ## 0.2.0 - 2026-12-16
 
 ### Added
