@@ -92,7 +92,7 @@ if os.path.exists(path):
 pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
 pre[:] = [g for g in pre
           if not any("devteam-guard.py" in (h.get("command") or "") for h in g.get("hooks", []))]
-pre.append({"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+pre.append({"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Agent|Task",
             "hooks": [{"type": "command", "command": cmd, "timeout": 10}]})
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)
@@ -103,7 +103,7 @@ else
   cat <<MSG
 python3 was not found, so the guard hook was not registered and will not run.
 Install Python 3.8+ and re-run this script, or add this to $SETTINGS by hand:
-  "hooks": {"PreToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+  "hooks": {"PreToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Agent|Task",
     "hooks": [{"type": "command", "command": "$GUARD_CMD"}]}]}
 MSG
 fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """devteam guard: a PreToolUse hook that turns the team's "Never" rules into checks.
 
-It runs before every Write/Edit/MultiEdit/NotebookEdit/Bash call and denies:
+It runs before every Write/Edit/MultiEdit/NotebookEdit/Bash/Read/Grep/Agent call and denies:
   * writes to secret files (.env, keys, certificates), by anyone;
   * a subagent ticking a human approval box: production in release.md, or the
     design sign-off in .devteam/design/approval.md;
@@ -9,7 +9,12 @@ It runs before every Write/Edit/MultiEdit/NotebookEdit/Bash call and denies:
     designer -> .devteam/design/ only, developer/backend -> not CI or team state);
   * force-push and wiping the repo, .git or .devteam;
   * subagents printing secret files (cat .env, ...);
-  * production deploy/publish commands until release.md carries the human approval.
+  * production deploy/publish commands until release.md carries the human approval;
+  * spawning the reviewer with anything but the fixed review brief (task ID,
+    done-condition copied from plan.md or the bug's Expected section, diff range,
+    optional worktree path), so no developer justification reaches the reviewer;
+  * the reviewer reading .devteam/log.md, where audit verdicts and handoff
+    summaries live.
 
 It does nothing in a repo without a .devteam/ folder, so installing the plugin is
 safe for every project. Per-project settings live in .devteam/guard.json:
@@ -26,6 +31,7 @@ import re
 import sys
 
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+AGENT_TOOLS = {"Agent", "Task"}
 
 SECRET_FILE = re.compile(
     r"(^|/)("
@@ -238,6 +244,144 @@ def check_bash(ti, role, root, cfg):
                  ".devteam/release.md first. Deploy to staging, or escalate.")
 
 
+# --- reviewer isolation -------------------------------------------------------
+BRIEF_HEADER = "REVIEW BRIEF"
+BRIEF_FIELDS = ("TASK", "DONE-CONDITION", "DIFF", "WORKTREE")
+BRIEF_TEMPLATE = ("REVIEW BRIEF\nTASK: <task or bug ID>\nDONE-CONDITION: <copied verbatim from "
+                  "plan.md, or the bug's Expected section>\nDIFF: <phase-branch>...<task-branch>\n"
+                  "WORKTREE: <absolute path, optional>")
+TASK_ID = re.compile(r"^[A-Za-z][A-Za-z0-9]*-\d+$")
+BUG_ID = re.compile(r"^BUG-\d+$", re.IGNORECASE)
+GIT_RANGE = re.compile(r"^[\w./@^~-]+\.\.\.?[\w./@^~-]+$")
+LOG_FILE = re.compile(r"(^|[\s'\"=/])\.devteam/log\.md\b")
+
+
+def norm(text):
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
+    return " ".join(text.split()).strip().lower()
+
+
+def parse_brief(prompt):
+    """Return (fields, error). Only the four fixed fields are allowed."""
+    lines = [ln.rstrip() for ln in (prompt or "").strip().splitlines()]
+    if not lines or lines[0].strip() != BRIEF_HEADER:
+        return None, f"the first line must be exactly '{BRIEF_HEADER}'"
+    fields, current = {}, None
+    for line in lines[1:]:
+        if not line.strip():
+            current = None
+            continue
+        m = re.match(r"^([A-Z-]+):\s*(.*)$", line.strip())
+        if m and m.group(1) in BRIEF_FIELDS:
+            key = m.group(1)
+            if key in fields:
+                return None, f"the field {key} appears twice"
+            fields[key], current = m.group(2).strip(), key
+        elif current == "DONE-CONDITION":
+            fields[current] += " " + line.strip()
+        else:
+            return None, f"it contains a line the template does not allow: '{line.strip()[:60]}'"
+    for key in ("TASK", "DONE-CONDITION", "DIFF"):
+        if not fields.get(key):
+            return None, f"the field {key} is missing or empty"
+    return fields, None
+
+
+def split_row(line):
+    cells = re.split(r"(?<!\\)\|", line.strip())
+    if cells and cells[0] == "":
+        cells = cells[1:]
+    if cells and cells[-1] == "":
+        cells = cells[:-1]
+    return [c.strip() for c in cells]
+
+
+def plan_done_condition(root, task_id):
+    """The 'Done when' cell of task_id in .devteam/plan.md, '' if the task has no
+    such cell, or None if the task is not in the plan."""
+    try:
+        with open(os.path.join(root, ".devteam", "plan.md"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    id_col = done_col = None
+    found = None
+    for line in lines:
+        if not line.strip().startswith("|"):
+            id_col = done_col = None
+            continue
+        cells = split_row(line)
+        lower = [c.lower() for c in cells]
+        if "id" in lower:
+            id_col = lower.index("id")
+            done_col = next((i for i, c in enumerate(lower) if c.startswith("done")), None)
+            continue
+        if id_col is None or id_col >= len(cells) or cells[id_col].lower() != task_id.lower():
+            continue
+        if done_col is not None and done_col < len(cells):
+            return cells[done_col]
+        found = ""
+    return found
+
+
+def bug_expected(root, bug_id):
+    folder = os.path.join(root, ".devteam", "bugs")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return None
+    for name in names:
+        if re.match(re.escape(bug_id) + r"(\b|[-_.])", name, re.IGNORECASE) and name.endswith(".md"):
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                m = re.search(r"^##\s*Expected\s*$(.*?)(?=^##\s|\Z)", f.read(), re.MULTILINE | re.DOTALL)
+            return m.group(1) if m else ""
+    return None
+
+
+def check_review_brief(ti, root):
+    if (ti.get("subagent_type") or "").split(":")[-1].strip().lower() != "reviewer":
+        return
+    fields, err = parse_brief(ti.get("prompt"))
+    if err:
+        deny(f"the reviewer gets only the fixed review brief, and this prompt does not match it: {err}. "
+             "Leave out the developer's report, reasoning and your own opinion. Template:\n" + BRIEF_TEMPLATE)
+    task = fields["TASK"]
+    if not TASK_ID.match(task):
+        deny(f"TASK must be one task or bug ID such as T-004 or BUG-0002, not '{task[:40]}'.")
+    if not GIT_RANGE.match(fields["DIFF"]):
+        deny("DIFF must be a git range such as phase-1...task-branch, with nothing else on the line.")
+    wt = fields.get("WORKTREE")
+    if wt and not os.path.isabs(wt):
+        deny("WORKTREE must be an absolute path to the task's worktree.")
+    if BUG_ID.match(task):
+        expected, source = bug_expected(root, task), f".devteam/bugs/{task.upper()}*.md (Expected section)"
+        if expected is None:
+            deny(f"no bug file for {task} in .devteam/bugs/.")
+    else:
+        expected, source = plan_done_condition(root, task), f"the 'Done when' column of {task} in .devteam/plan.md"
+        if expected is None:
+            deny(f"{task} is not in .devteam/plan.md. Add it with its done-condition before review.")
+        if not expected.strip():
+            deny(f"{task} has no done-condition in .devteam/plan.md. Give the task table a 'Done when' "
+                 "column (see the init skill's plan.md template), fill it in, then send the brief.")
+    if norm(fields["DONE-CONDITION"]) != norm(expected):
+        deny(f"DONE-CONDITION must be copied word for word from {source}, so nothing written after "
+             "the build can reach the reviewer.")
+
+
+def check_reviewer_read(tool, ti, role, root, cwd):
+    if role != "reviewer":
+        return
+    if tool == "Bash":
+        if LOG_FILE.search(ti.get("command") or ""):
+            deny("the reviewer may not read .devteam/log.md. Judge the diff on its own.")
+        return
+    path = ti.get("file_path") or ti.get("path") or ""
+    if path and rel_path(root, path, cwd) in (".devteam/log.md", ".devteam"):
+        deny("the reviewer may not read .devteam/log.md (audit verdicts and handoff summaries). "
+             "Judge the diff on its own; read project.md, plan.md and bug reports directly.")
+
+
 def main():
     if os.environ.get("DEVTEAM_GUARD", "").lower() in ("off", "0", "false"):
         return
@@ -258,7 +402,12 @@ def main():
     if tool in WRITE_TOOLS:
         check_write(tool, ti, role, root, cwd, cfg)
     elif tool == "Bash":
+        check_reviewer_read(tool, ti, role, root, cwd)
         check_bash(ti, role, root, cfg)
+    elif tool in ("Read", "Grep"):
+        check_reviewer_read(tool, ti, role, root, cwd)
+    elif tool in AGENT_TOOLS:
+        check_review_brief(ti, root)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ If `.devteam/` does not exist, say "The dev team is not set up here. Run
 `/devteam:init`." and stop.
 
 Report in this order, in under 25 lines:
-1. Current phase and its exit criteria; tasks done / in progress / in review / blocked.
+1. Current phase, its track (direct / light / standard) and exit criteria; tasks done / in progress / in review / blocked.
 2. Open bugs: count by severity, then each critical/high with assignee and fix cycle.
 3. Resources in status `proposed` (waiting for human approval).
 4. Design: not needed, awaiting the human's approval (round N, what to open:

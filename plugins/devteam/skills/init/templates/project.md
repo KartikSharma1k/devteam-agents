@@ -55,7 +55,9 @@ needs_design: auto           # auto | yes | no
 
 ## Team settings
 - max_fix_cycles: 5          # tester <-> developer loops per phase before escalating to the human
-- max_design_rounds: 3       # design revision rounds before the supervisor escalates
+- max_design_rounds: 3
+- routing: auto              # auto: the supervisor picks direct / light / standard per request; standard: always the full team
+- light_max_files: 3         # the largest change (files touched) the light track takes       # design revision rounds before the supervisor escalates
 - branch_strategy: one branch per phase, PR into main
 - commit_style: conventional commits
 

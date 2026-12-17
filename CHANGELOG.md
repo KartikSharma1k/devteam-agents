@@ -4,6 +4,31 @@ All notable changes to the devteam plugin. Versions follow
 [semantic versioning](https://semver.org/); the version lives in
 `plugins/devteam/.claude-plugin/plugin.json`.
 
+## 0.4.0 - 2026-12-17
+
+### Added
+- **Task triage and routing**: the supervisor sizes each request before
+  planning and picks the lightest safe track. *direct* spawns no agents and
+  hands the change back to the main session; *light* runs developer, audit,
+  reviewer and merge only; *standard* is the full flow. Risky areas (auth,
+  payments, secrets, personal data, migrations, public APIs, CI/CD,
+  concurrency) always take standard, and a light task is upgraded as soon as it
+  outgrows `light_max_files`. New `routing` and `light_max_files` settings in
+  `project.md`.
+- **Reviewer isolation**: the reviewer is briefed only with a fixed template
+  (task ID, done-condition, diff range, optional worktree path). The guard
+  denies any reviewer spawn whose prompt has other text, and checks the
+  done-condition against the task's new `Done when` column in `plan.md` (or the
+  bug's Expected section). The reviewer may not read `.devteam/log.md`, treats
+  commit messages and comments as claims, and every re-review is a fresh
+  reviewer.
+
+### Changed
+- The guard hook now also runs on Read, Grep and Agent/Task calls (update
+  copied installs with `install.sh --update`).
+- `plan.md` template: a `Track:` line per phase and a `Done when` column.
+  Existing plans need that column before the reviewer can be briefed.
+
 ## 0.3.0 - 2026-12-16
 
 ### Added

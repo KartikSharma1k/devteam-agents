@@ -48,6 +48,21 @@ rules so they hold even when an agent forgets them.
                                                   (staging; prod after YOU sign)
 ```
 
+### Not every task needs the whole team
+
+Before planning, the supervisor triages each request onto the lightest track
+that is safe, so small work does not pay for eight agents:
+
+| Track | When | Agents used |
+|-------|------|-------------|
+| **direct** | No behaviour change and tiny (typo, doc line, version bump, one config value) | none: the supervisor returns the change for your main session to make |
+| **light** | One small, low-risk change: at most `light_max_files` files (default 3), no new dependency, no UI change | developer → supervisor audit → reviewer → merge |
+| **standard** | Everything else, and any change to auth, payments, secrets, personal data, migrations, public APIs, CI/CD or concurrency, however small | the full flow below, with resources, backend and designer only when needed |
+
+A light task is upgraded to standard as soon as its diff outgrows the limits.
+The track and the reason are written to `plan.md` and `log.md`. Set
+`routing: standard` in `project.md` to always run the full team.
+
 The supervisor stops and asks you whenever a design is ready for your
 approval, something costs money, needs an account or credentials, changes
 scope or architecture, deploys to production, or when a bug survives
@@ -86,8 +101,8 @@ Gbotoe's `ui-ux-designer` agent (CC BY 4.0); see the attribution at the top of
 ## Guardrails
 
 The agents' "Never" rules are also enforced by a `PreToolUse` hook
-(`plugins/devteam/hooks/guard.py`). It runs before every file write and shell
-command, and only in repos that have a `.devteam/` folder.
+(`plugins/devteam/hooks/guard.py`). It runs before every file write, shell
+command, file read and subagent spawn, and only in repos that have a `.devteam/` folder.
 
 | Rule | Who it applies to |
 |------|-------------------|
@@ -97,7 +112,8 @@ command, and only in repos that have a `.devteam/` folder.
 | supervisor writes only `.devteam/` (it delegates everything else) | supervisor |
 | designer writes only `.devteam/design/` (mockups, tokens, specs; never product code) | designer |
 | developer and backend stay out of `.github/workflows/` and `.devteam/` (so they cannot change an approved design) | developer, backend |
-| reviewer writes nothing | reviewer |
+| reviewer writes nothing, and cannot read `.devteam/log.md` (audit verdicts and handoff summaries) | reviewer |
+| The reviewer is spawned only with the fixed review brief (task ID, done-condition, diff range, optional worktree path). The done-condition must match `plan.md` (or the bug's Expected section) word for word, so the developer's justification cannot reach it | whoever spawns the reviewer |
 | Nobody but you ticks the production approval in `release.md` or the design approval in `.devteam/design/approval.md` | all agents |
 | No force-push, no `rm -rf` of `/`, `~`, `.`, `.git` or `.devteam` | everyone |
 | Production deploy/publish commands (`vercel --prod`, `npm publish`, `gh release create`, `--env production`, `kubectl apply … production` …) are blocked until the approval line in `release.md` is ticked and has a name and date | everyone |
@@ -117,6 +133,25 @@ Per-project settings go in `.devteam/guard.json` (created by `/devteam:init`):
 `"enabled": false` turns the guard off for the repo, and `DEVTEAM_GUARD=off`
 turns it off for one session. The guard needs Python 3.8+ on your PATH as
 `python3`; without it, the hook fails open and Claude Code shows a hook error.
+
+### Reviewer isolation
+
+The reviewer has to judge the code, not be talked into it. It runs as its own
+subagent with its own context, it is read-only, and the developer cannot call it:
+only the supervisor delegates a review. Its whole prompt is this brief:
+
+```
+REVIEW BRIEF
+TASK: T-004
+DONE-CONDITION: Valid login redirects to /home; bad password shows an error
+DIFF: phase-1...worktree-agent-ab12
+WORKTREE: /path/to/repo/.claude/worktrees/agent-ab12
+```
+
+The guard denies any reviewer spawn with extra lines, and checks that the
+done-condition is the one written in `plan.md` before the build started. The
+reviewer is told to treat commit messages and code comments as claims, not
+evidence, and every re-review after rework uses a fresh reviewer.
 
 ## Worktrees
 
