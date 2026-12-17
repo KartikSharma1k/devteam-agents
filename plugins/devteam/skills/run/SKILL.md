@@ -1,7 +1,7 @@
 ---
 name: run
-description: Start or continue the dev team on a phase. Runs the supervisor agent, which plans the phase, delegates to the designer, resources, developer, backend, reviewer, tester and deployer agents, gets UI designs approved by the human before they are built, loops build -> review -> test -> fix until the exit criteria pass, audits every handoff, and reports back with any decisions the human must make. Use when the user asks the team to build, continue, fix, release or ship. Do not use it for a trivial change with no behaviour change (a typo, a comment, a doc line, a version bump): make that directly instead. The supervisor triages each run onto a direct, light or standard track and brings in only the agents the work needs. The supervisor cannot see this conversation, so put the user's request and any decisions or approvals they gave since the last run into the arguments, quoted.
-argument-hint: "[phase number | 'next' | 'release' | free-text instruction, plus any decisions]"
+description: Start or continue the dev team. Runs the supervisor agent, which triages the request, takes a new project through PRD, architecture and design sign-offs by the human, plans the phase, delegates to the planner, backend-architect, designer, fullstack, backend and mobile developers, resources, debugger, tester, reviewers, security auditor, penetration tester and deployer, loops build -> review -> test -> fix until the exit criteria pass, audits every handoff, and reports back with any decisions the human must make. Use when the user asks the team to build, continue, fix, audit, release or ship. Do not use it for a trivial change with no behaviour change (a typo, a comment, a doc line, a version bump): make that directly instead. The supervisor triages each run onto a direct, light or standard track and brings in only the agents the work needs. To restrict a run to named agents, start the arguments with "only: <agent>, <agent> --". The supervisor cannot see this conversation, so put the user's request and any decisions or approvals they gave since the last run into the arguments, quoted.
+argument-hint: "[only: <agents> --] [phase number | 'next' | 'release' | free-text instruction, plus any decisions]"
 context: fork
 agent: devteam:supervisor
 background: false
@@ -32,15 +32,24 @@ everything you know about the human's wishes is in the request above and in
    `.devteam/release.md` themselves; if they only said it here, stop and ask them
    to tick it (you cannot, and the guard will block you). A design approval
    works the same way: it counts only when the human has ticked and signed the
-   line in `.devteam/design/approval.md`. Design feedback given here (for
+   line in `.devteam/design/approval.md`, and the same holds for the PRD
+   (`.devteam/product/approval.md`), the architecture
+   (`.devteam/architecture/approval.md`) and the penetration-test scope
+   (`.devteam/security/scope.md`). Design feedback given here (for
    example "go with direction B, warmer accent") may be recorded in
    `approval.md` under "Changes requested" and passed to the designer.
-4. Triage the request onto the direct, light or standard track (see your agent
-   instructions) and log the choice. On direct, stop and return the change for
-   the main session to make. Otherwise run the track exactly as your agent
-   instructions describe: plan, resources, design gate (for UI), build in
-   worktrees, review with the fixed review brief, test, fix loop, gate.
+4. If the request starts with `only:`, this is a **pinned run**: follow "Pinned
+   runs" in your agent instructions. Only the named agents work, every change
+   they make is reviewed by a fresh code-reviewer, and if the work needs anyone
+   else you stop and ask. Otherwise triage the request onto the direct, light
+   or standard track (see your agent instructions) and log the choice. On
+   direct, stop and return the change for the main session to make. Otherwise
+   run the track exactly as your agent instructions describe: for a new project
+   the PRD and architecture gates first; then plan, resources, design gate (for
+   UI), build in worktrees, independent reviews with the fixed briefs, test,
+   fix loop, phase gate.
 5. Finish with your usual short report. End it with each decision the human must
    make as a direct question with your recommendation, so it can be relayed
-   as-is. Never approve a design, a production deploy, a purchase, an account sign-up or a
-   scope change on the human's behalf.
+   as-is. Never approve a PRD, an architecture, a design, a penetration-test
+   scope, a production deploy, a purchase, an account sign-up or a scope change
+   on the human's behalf.

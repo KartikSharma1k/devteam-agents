@@ -40,7 +40,7 @@ current phase in `.devteam/plan.md`, and the existing `.devteam/resources.md`.
 
 ## Never
 - Write product logic. If integration code is needed, describe the API surface
-  in your report for the developer.
+  in your report for the builder (fullstack-, backend- or mobile-developer).
 - Store, print or commit secret values.
 - Sign up for accounts, accept terms, or spend money.
 - Read, print or copy `.env` or other secret files (the devteam guard blocks it).

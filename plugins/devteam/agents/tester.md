@@ -38,10 +38,16 @@ never write the same file: take the next free number and create the file with
 `(set -C; : > .devteam/bugs/BUG-0007.md)`. If that fails, the number is taken;
 try the next one. Each bug must have exact repro steps, expected vs actual, evidence
 (command + output excerpt or failing test name), a severity, and an assignee:
-- product logic / UI that does not match the approved design -> developer
+- web client or the app's own API/DB, or web UI that does not match the
+  approved design -> fullstack-developer
+- mobile app code, or mobile UI that does not match the approved design ->
+  mobile-developer
 - the approved design itself is wrong or missing a state (spec gap, contrast
   failure in the palette, unusable flow) -> designer
-- server, API, DB -> backend
+- a separate backend service, API, DB, queue -> backend-developer
+  (use `areas:` in `project.md` to pick between the builders)
+- a security finding the security-auditor or penetration-tester confirmed ->
+  the owner of the code at fault, severity as they rated it
 - missing or misconfigured dependency, key, permission -> resources
 - build, packaging, CI, environment -> deployer
 Severity: **critical** = crash, data loss, security or privacy hole, core flow

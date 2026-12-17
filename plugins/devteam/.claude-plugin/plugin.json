@@ -1,7 +1,7 @@
 {
   "name": "devteam",
-  "version": "0.4.0",
-  "description": "A reusable software team: a supervisor that plans and audits, plus designer, developer, resources, backend, reviewer, tester and deployer agents that loop build -> review -> test -> fix until the release criteria pass. The designer gets sample designs approved by a human before any UI is built. The supervisor triages each request so small tasks use only the agents they need. A guard hook enforces role and safety rules and keeps the reviewer isolated from the developer. Works in any repo via a .devteam/ folder.",
+  "version": "0.5.0",
+  "description": "A reusable 15-agent software team: a supervisor that triages, plans, dispatches and audits; a planner for the PRD and delivery plan; a backend architect and architect reviewer; a designer; fullstack, backend and mobile developers; resources; a tester and a debugger; an independent code reviewer, security auditor and penetration tester; and a deployer. The human signs the PRD, architecture, design, security-test scope and production gates. Requests run on the lightest safe track, or only on the agents the human names, with every change reviewed. A guard hook enforces role lanes, fixed reviewer briefs, pinned runs and safety rules. Works in any repo via a .devteam/ folder.",
   "author": {
     "name": "Diksha Dwivedi"
   },
@@ -13,7 +13,11 @@
     "multi-agent",
     "code-review",
     "guardrails",
-    "ui-ux-design"
+    "ui-ux-design",
+    "security",
+    "mobile",
+    "architecture",
+    "product-management"
   ],
   "license": "MIT"
 }
