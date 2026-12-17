@@ -4,6 +4,66 @@ All notable changes to the devteam plugin. Versions follow
 [semantic versioning](https://semver.org/); the version lives in
 `plugins/devteam/.claude-plugin/plugin.json`.
 
+## 0.5.0 - 2026-12-17
+
+### Added
+- **Seven agents**, adapted from agent files the project owner supplied (each
+  file says what was changed):
+  - **planner**: product and project manager in one. Writes the PRD for the
+    human's sign-off (`.devteam/product/`) and keeps milestones, the RAID log,
+    status and closure reports (`.devteam/project/`). Advises; never assigns
+    work or approves.
+  - **backend-architect**: service boundaries, API contract, data model,
+    security and observability design in `.devteam/architecture/`.
+  - **architect-reviewer**: independent, read-only review of the architect's
+    design before the human signs it, and of structural code changes.
+  - **mobile-developer**: iOS, Android and cross-platform apps in a worktree;
+    native only when a requirement needs it; store releases stay with the
+    deployer behind the production gate.
+  - **debugger**: fix mode for bugs the owner could not crack, and a read-only
+    pattern mode for error patterns across logs (merges the error-detective
+    file).
+  - **security-auditor**: read-only system audit per phase and release, plus an
+    OWASP API Top 10 (2023) audit whenever endpoints change (merges the API
+    security audit file). Proof against localhost only.
+  - **penetration-tester**: tests the running app only on local or staging
+    targets the human lists and signs in `.devteam/security/scope.md`, inside
+    its window. Social engineering, phishing, wireless, persistence, evasion,
+    brute force and DoS from the source file were removed.
+- **Pinned runs**: `/devteam:run only: <agents> -- <request>`. A new
+  `UserPromptSubmit` guard hook writes `.devteam/pinned.json` from the human's
+  own prompt; the guard then lets the supervisor spawn only those agents plus a
+  code-reviewer, which reviews every change they make. Unknown names are
+  rejected; agents cannot change the file.
+- **New human gates**: product (`product/approval.md`), architecture
+  (`architecture/approval.md`) and security-test scope (`security/scope.md`),
+  alongside design and production. No agent can tick any of them.
+- **Fixed briefs for every reviewer**: `ARCH BRIEF`, `SECURITY BRIEF` and
+  `PENTEST BRIEF` join the code-reviewer's `REVIEW BRIEF`; all reviewers are
+  read-only, blocked from `log.md`, run in parallel and fresh each time.
+- **Guard:** lanes for the new roles; only the supervisor may spawn agents;
+  the penetration tester's network commands are limited to the signed scope's
+  hosts and window and its forbidden-tool list; the security auditor may only
+  reach localhost.
+- `project.md`: an `areas:` block for path ownership between builders, and a
+  Security section. New templates for the PRD, delivery plan, architecture
+  approval and pen-test scope.
+
+### Changed
+- **Renamed and polished:** developer → **fullstack-developer**, backend →
+  **backend-developer**, reviewer → **code-reviewer**. The guard still accepts
+  the old names; `install.sh --update` removes the old copied files.
+  **deployer** keeps its name and gains the DevOps engineer's IaC, container,
+  observability and progressive-delivery practice, with production still
+  behind the human's signature.
+- The code-reviewer now reviews every change an agent makes on every track,
+  including CI and infrastructure changes, with language-specific checks.
+- The supervisor runs new projects through PRD, delivery plan, architecture,
+  resources and design gates, routes hard bugs to the debugger, and runs the
+  security audit and architecture check at each phase gate.
+- `install.sh` registers the `UserPromptSubmit` hook too; re-run it with
+  `--update` for copied installs.
+
 ## 0.4.0 - 2026-12-17
 
 ### Added
