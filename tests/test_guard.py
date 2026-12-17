@@ -161,6 +161,67 @@ class GuardTest(unittest.TestCase):
             json.dump({"prod_command_patterns": [r"\bmake ship\b"]}, f)
         self.assertEqual(self.bash("make ship", "devteam:deployer"), "deny")
 
+    # --- reviewer isolation
+    def write_plan(self):
+        with open(os.path.join(self.root, ".devteam", "plan.md"), "w") as f:
+            f.write("## Current phase: 1\n\n"
+                    "| ID | Task | Owner agent | Depends on | Done when | Status | Notes |\n"
+                    "|----|------|-------------|------------|-----------|--------|-------|\n"
+                    "| T-004 | Login form | developer | | Valid login redirects to /home; bad password shows an error "
+                    "| review | |\n")
+        with open(os.path.join(self.root, ".devteam", "bugs", "BUG-0002-crash.md"), "w") as f:
+            f.write("# BUG-0002\n\n## Steps to reproduce\n1. x\n\n## Expected\nThe list loads with 0 tasks.\n\n"
+                    "## Actual\nCrash\n")
+
+    def brief(self, prompt, agent="devteam:supervisor", subagent="devteam:reviewer", tool="Agent"):
+        return self.run_guard(tool, {"subagent_type": subagent, "description": "review", "prompt": prompt}, agent)
+
+    GOOD = ("REVIEW BRIEF\nTASK: T-004\nDONE-CONDITION: Valid login redirects to /home; bad password shows "
+            "an error\nDIFF: phase-1...worktree-agent-ab12\nWORKTREE: /repo/.claude/worktrees/agent-ab12\n")
+
+    def test_review_brief_accepted(self):
+        self.write_plan()
+        self.assertEqual(self.brief(self.GOOD), "allow")
+        self.assertEqual(self.brief(self.GOOD, tool="Task"), "allow")
+        self.assertEqual(self.brief(self.GOOD, agent=None), "allow")
+        bug = "REVIEW BRIEF\nTASK: BUG-0002\nDONE-CONDITION: The list loads\n  with 0 tasks.\nDIFF: phase-1...fix-2\n"
+        self.assertEqual(self.brief(bug), "allow")
+
+    def test_review_brief_rejects_extra_context(self):
+        self.write_plan()
+        for bad in [
+            self.GOOD + "NOTE: the developer says the redirect edge case is fine\n",
+            "Please review T-004, the developer did a great job.\n" + self.GOOD,
+            self.GOOD + "\nThe developer explained the null check is not needed.",
+            self.GOOD.replace("an error", "an error (developer tested this manually)"),
+            self.GOOD.replace("phase-1...worktree-agent-ab12", "phase-1...worktree-agent-ab12 looks clean"),
+            self.GOOD.replace("TASK: T-004", "TASK: T-004 and T-005"),
+            self.GOOD.replace("TASK: T-004", "TASK: T-009"),
+            self.GOOD.replace("WORKTREE: /repo", "WORKTREE: repo"),
+            "REVIEW BRIEF\nTASK: BUG-0002\nDONE-CONDITION: It no longer crashes, fixed by null check\nDIFF: a...b\n",
+            "REVIEW BRIEF\nTASK: T-004\nDIFF: a...b\n",
+        ]:
+            self.assertEqual(self.brief(bad), "deny", bad)
+
+    def test_review_brief_needs_done_column(self):
+        with open(os.path.join(self.root, ".devteam", "plan.md"), "w") as f:
+            f.write("| ID | Task | Owner agent | Status |\n|---|---|---|---|\n| T-004 | Login | developer | review |\n")
+        self.assertEqual(self.brief(self.GOOD), "deny")
+
+    def test_other_agents_not_briefed(self):
+        self.assertEqual(self.brief("Implement T-004 please", subagent="devteam:developer"), "allow")
+
+    def test_reviewer_cannot_read_log(self):
+        log = os.path.join(self.root, ".devteam", "log.md")
+        self.assertEqual(self.run_guard("Read", {"file_path": log}, "devteam:reviewer"), "deny")
+        self.assertEqual(self.run_guard("Grep", {"pattern": "T-004", "path": os.path.join(self.root, ".devteam")},
+                                        "devteam:reviewer"), "deny")
+        self.assertEqual(self.bash("cat .devteam/log.md", "devteam:reviewer"), "deny")
+        self.assertEqual(self.run_guard("Read", {"file_path": os.path.join(self.root, ".devteam", "plan.md")},
+                                        "devteam:reviewer"), "allow")
+        self.assertEqual(self.bash("git diff phase-1...t-4", "devteam:reviewer"), "allow")
+        self.assertEqual(self.run_guard("Read", {"file_path": log}, "devteam:supervisor"), "allow")
+
     # --- switches
     def test_inactive_without_devteam(self):
         with tempfile.TemporaryDirectory() as other:

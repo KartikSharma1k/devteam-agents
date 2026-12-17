@@ -1,7 +1,7 @@
 {
   "name": "devteam",
-  "version": "0.3.0",
-  "description": "A reusable software team: a supervisor that plans and audits, plus designer, developer, resources, backend, reviewer, tester and deployer agents that loop build -> review -> test -> fix until the release criteria pass. The designer gets sample designs approved by a human before any UI is built. A guard hook enforces role and safety rules. Works in any repo via a .devteam/ folder.",
+  "version": "0.4.0",
+  "description": "A reusable software team: a supervisor that plans and audits, plus designer, developer, resources, backend, reviewer, tester and deployer agents that loop build -> review -> test -> fix until the release criteria pass. The designer gets sample designs approved by a human before any UI is built. The supervisor triages each request so small tasks use only the agents they need. A guard hook enforces role and safety rules and keeps the reviewer isolated from the developer. Works in any repo via a .devteam/ folder.",
   "author": {
     "name": "Diksha Dwivedi"
   },
