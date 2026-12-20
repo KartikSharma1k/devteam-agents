@@ -9,7 +9,7 @@
       "name": "devteam",
       "source": "./plugins/devteam",
       "description": "Supervisor, designer, developer, resources, backend, reviewer, tester and deployer agents with a human design-approval gate, a build-review-test-fix loop and a guard hook",
-      "version": "0.3.0"
+      "version": "0.4.0"
     }
   ]
 }

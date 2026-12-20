@@ -1,9 +1,9 @@
 {
-  "description": "devteam guard: enforces the team's role and safety rules (secrets, role lanes, force-push, production approval). Inactive in repos without a .devteam/ folder.",
+  "description": "devteam guard: enforces the team's role and safety rules (secrets, role lanes, force-push, production approval, reviewer brief isolation). Inactive in repos without a .devteam/ folder.",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Agent|Task",
         "hooks": [
           {
             "type": "command",
