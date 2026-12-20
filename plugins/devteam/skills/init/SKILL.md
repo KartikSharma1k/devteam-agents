@@ -11,16 +11,23 @@ Goal hint from the user: $ARGUMENTS
 
 1. If `.devteam/` already exists, do not overwrite anything. Show what is there,
    offer to update `project.md`, and run step 5 for anything that is missing
-   (older setups predate the guard and worktree settings). Copy
+   (older setups predate the guard and worktree settings). Copy in any template
+   folder that is missing (`product/`, `project/`, `architecture/`,
+   `security/`; setups from before v0.5.0 lack them) without overwriting files,
+   and offer to add the `## Areas` and `## Security` sections to `project.md`. Copy
    `templates/guard.json` in only if `.devteam/guard.json` does not exist.
 2. Otherwise copy the templates:
    ```bash
-   mkdir -p .devteam/bugs .devteam/design
+   mkdir -p .devteam/bugs .devteam/design .devteam/product .devteam/project \
+            .devteam/architecture .devteam/security
    cp -n "${CLAUDE_SKILL_DIR}/templates/"*.md "${CLAUDE_SKILL_DIR}/templates/guard.json" .devteam/
    cp -n "${CLAUDE_SKILL_DIR}/templates/bugs/BUG-TEMPLATE.md" .devteam/bugs/
-   cp -n "${CLAUDE_SKILL_DIR}/templates/design/approval.md" .devteam/design/
+   for d in design product project architecture security; do
+     cp -n "${CLAUDE_SKILL_DIR}/templates/$d/"*.md ".devteam/$d/"
+   done
    ```
-3. Fill `.devteam/project.md` by inspecting the repo: manifests (`package.json`,
+3. Fill `.devteam/project.md` by inspecting the repo (including `areas:`, the
+   folders each builder owns): manifests (`package.json`,
    `pyproject.toml`, `Cargo.toml`, `go.mod`, `*.csproj`, `pubspec.yaml` ...), lockfiles,
    CI files, README, Dockerfiles, existing tests, and any design docs. Infer the
    stack and the exact install/build/lint/test/run commands. Try each command
@@ -36,9 +43,10 @@ Goal hint from the user: $ARGUMENTS
 5. Prepare the repo for the team's guard and worktrees (merge into existing
    files; never overwrite them):
    - In `.claude/settings.json`, set `"worktree": {"baseRef": "head"}` so the
-     developer and backend worktrees branch from the phase branch instead of
+     builder and debugger worktrees branch from the phase branch instead of
      `main`. Keep every other key as it is.
-   - Add `.claude/worktrees/` and `.claude/agent-memory-local/` to `.gitignore`.
+   - Add `.claude/worktrees/`, `.claude/agent-memory-local/` and
+     `.devteam/pinned.json` (set per run by the guard) to `.gitignore`.
    - If the project reads a gitignored `.env`, add a `.worktreeinclude` file
      listing it (for example `.env` and `.env.local`) so worktrees get a copy.
    - Run `python3 --version`. The guard hook needs Python 3.8+; if it is
