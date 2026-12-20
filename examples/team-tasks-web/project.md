@@ -38,7 +38,17 @@ that always scopes queries by team ID. Schema and migrations in `src/db/`.
 Email goes through a provider adapter so dev uses a local mail catcher.
 
 ## Backend
-needs_backend: yes   # auth, database and team permissions are core from phase 1
+needs_backend: no    # one Next.js app: the fullstack-developer builds auth, DB and server code;
+                     # the backend-architect still designs the data model, auth and API in phase 1
+
+## Areas
+areas:
+- web (fullstack-developer): src/   # single Next.js app: UI, server components, data layer and migrations
+
+## Security
+- Standards to map against: GDPR (EU customers)
+- Personal data the product stores: names, emails, task content
+- Penetration test before release: yes   # scope signed in .devteam/security/scope.md
 
 ## Design
 needs_design: auto
@@ -59,6 +69,7 @@ needs_design: auto
 - max_fix_cycles: 5
 - max_design_rounds: 3
 - routing: auto              # auto: the supervisor picks direct / light / standard per request; standard: always the full team
+                             # "/devteam:run only: <agents> -- ..." pins a run to the named agents (plus the code-reviewer)
 - light_max_files: 3         # the largest change (files touched) the light track takes
 - branch_strategy: one branch per phase, PR into main
 - commit_style: conventional commits

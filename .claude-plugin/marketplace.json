@@ -8,8 +8,8 @@
     {
       "name": "devteam",
       "source": "./plugins/devteam",
-      "description": "Supervisor, designer, developer, resources, backend, reviewer, tester and deployer agents with a human design-approval gate, a build-review-test-fix loop and a guard hook",
-      "version": "0.4.0"
+      "description": "A 15-agent software team: supervisor, planner, backend architect, designer, fullstack/backend/mobile developers, resources, tester, debugger, independent code, architecture and security reviewers, penetration tester and deployer, with human sign-off gates, pinned single-agent runs and a guard hook",
+      "version": "0.5.0"
     }
   ]
 }

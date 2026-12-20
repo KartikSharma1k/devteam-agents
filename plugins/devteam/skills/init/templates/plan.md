@@ -9,13 +9,15 @@ supervisor signs it off in `log.md`.
 
 ## Current phase: 0
 
-Track: <direct | light | standard> - <one-line reason>
+Track: <direct | light | standard | pinned (agents)> - <one-line reason>
 
 | ID | Task | Owner agent | Depends on | Done when | Status | Notes |
 |----|------|-------------|------------|-----------|--------|-------|
-| T-001 | | developer | | | todo | |
+| T-001 | | fullstack-developer | | | todo | |
 
 "Done when" is written before the build starts and copied word for word into the
-reviewer's brief. The guard rejects a review brief whose done-condition differs.
+code-reviewer's brief. The guard rejects a review brief whose done-condition differs.
+Review and audit work (architecture review, security audit, penetration test)
+also gets a row here, so its brief can name the task.
 
 Status values: todo, in-progress, awaiting-approval (design waiting on the human), blocked, review, done.

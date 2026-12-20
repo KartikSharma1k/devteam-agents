@@ -14,7 +14,9 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")/plugins/devteam" && pwd)"
-AGENTS=(supervisor designer developer resources backend reviewer tester deployer)
+AGENTS=(supervisor planner backend-architect designer fullstack-developer backend-developer
+        mobile-developer resources tester debugger code-reviewer architect-reviewer
+        security-auditor penetration-tester deployer)
 SKILLS=(init run status)
 UPDATE=0
 SCOPE=""
@@ -62,6 +64,16 @@ for a in "${AGENTS[@]}"; do
   echo "installed: agents/$a.md"
 done
 
+# Agents renamed in v0.5.0. On --update, remove the old copies so two agents do
+# not claim the same job.
+if [[ $UPDATE -eq 1 ]]; then
+  for old in developer backend reviewer; do
+    if [[ -e "$DEST/agents/$old.md" ]] && grep -q "devteam" "$DEST/agents/$old.md"; then
+      rm -f "$DEST/agents/$old.md"; echo "removed (renamed): agents/$old.md"
+    fi
+  done
+fi
+
 # Skills are renamed devteam-init / devteam-run / devteam-status so they do not
 # clash with built-in commands such as /init.
 for s in "${SKILLS[@]}"; do
@@ -89,11 +101,16 @@ data = {}
 if os.path.exists(path):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
-pre[:] = [g for g in pre
-          if not any("devteam-guard.py" in (h.get("command") or "") for h in g.get("hooks", []))]
-pre.append({"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Agent|Task",
-            "hooks": [{"type": "command", "command": cmd, "timeout": 10}]})
+hooks = data.setdefault("hooks", {})
+for event, matcher in (("PreToolUse", "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Agent|Task"),
+                       ("UserPromptSubmit", None)):
+    groups = hooks.setdefault(event, [])
+    groups[:] = [g for g in groups
+                 if not any("devteam-guard.py" in (h.get("command") or "") for h in g.get("hooks", []))]
+    group = {"hooks": [{"type": "command", "command": cmd, "timeout": 10}]}
+    if matcher:
+        group = {"matcher": matcher, **group}
+    groups.append(group)
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)
     f.write("\n")
@@ -104,7 +121,8 @@ else
 python3 was not found, so the guard hook was not registered and will not run.
 Install Python 3.8+ and re-run this script, or add this to $SETTINGS by hand:
   "hooks": {"PreToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Agent|Task",
-    "hooks": [{"type": "command", "command": "$GUARD_CMD"}]}]}
+    "hooks": [{"type": "command", "command": "$GUARD_CMD"}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "$GUARD_CMD"}]}]}
 MSG
 fi
 
